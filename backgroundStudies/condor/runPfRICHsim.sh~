@@ -1,0 +1,123 @@
+#!/bin/bash
+
+# Update cd /gpfs/mnt/gpfs02/eic/pingwong 
+# Update the paths under "simulation setup" below
+
+# $ mkdir output; mkdir output/fig output/hepmc output/reco output/summary 
+# $ ./runPfRICHsim.sh pid energy etamin etamax nevt
+
+#------------------------  
+# source environment
+#------------------------  
+/direct/eic+u/bpage/EPIC/eic-shell --version 25.12.0-stable<< EOF
+
+export BaseDirectory=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c
+
+cd \${BaseDirectory}
+. EICrecon/irt-sandbox/environ.sh
+
+echo ------------------------
+echo \$SINGULARITY_NAME
+which npsim 
+echo ------------------------
+
+#------------------------
+# Input parameters
+#------------------------ 
+export pid=${1}
+
+if [ "\$pid" -eq 11 ]
+then
+    export particle="Elec"
+elif [ "\$pid" -eq 211 ]
+then
+    export particle="Pion"
+elif [ "\$pid" -eq 321 ]
+then
+    export particle="Kaon"
+elif [ "\$pid" -eq 2212 ]
+then
+    export particle="Proton"
+else
+    echo "Unknown PID: $pid"
+    exit 1
+fi
+
+echo "PID = \$pid → particle = \${particle}"
+
+export energy=${2}
+
+export ETAMIN=${3}
+export ETAMAX=${4}
+export etamin="\${ETAMIN#-}"
+export etamax="\${ETAMAX#-}"
+
+export nevt=${5}
+
+#------------------------
+# simulation setup
+#------------------------ 
+export detector=\${BaseDirectory}/prefix/share/epic/epic_tracking_and_pfrich.xml
+export myEICRECON=\${BaseDirectory}/prefix/bin/eicrecon
+export codeDirectory=/direct/eic+u/bpage/EPIC/pfRICH/eicrecon21c/condorSubmitTest
+export workDirectory=\${BaseDirectory}/condorSubmitTest
+export jobDir=job_"\${pid}"_"\${energy}"GeV_"\${etamin}"_"\${etamax}"
+
+#------------------------
+# Setup work directory
+#------------------------
+cd \${workDirectory}
+mkdir \${jobDir}
+cd \${jobDir}
+
+echo ------------------------
+echo  Generate hepmc file
+echo ------------------------
+
+root -l -b -q \${codeDirectory}/hepmc-writer-single-track.C'("out.hepmc",'\${nevt}','\${pid}','\${energy}','\${energy}','\${ETAMIN}','\${ETAMAX}',0,2*M_PI)'
+
+echo ------------------------
+echo  run npsim
+echo ------------------------
+
+npsim --runType run\
+      --compactFile "\${detector}"\
+      --outputFile ./sim"\${particle}"_"\${etamax}"-"\${etamin}"_"\${energy}"GeV.edm4hep.pfrich.root\
+      --part.userParticleHandler= --inputFiles ./out.hepmc\
+      -N "\${nevt}"\
+
+echo ------------------------
+echo  reconstruction
+echo ------------------------
+
+\${myEICRECON} -Pplugins="janadot"\
+                      -Pdd4hep:xml_files=\${detector}\
+                      -Ppodio:output_collections="PFRICHHits,MCParticles,PFRICHTracks,PFRICHIrtRadiatorInfo,PFRICHIrtParticles,PFRICHIrtEvent"\
+                      -Peicrecon:LogLevel="info"\
+                      -Pjana:nevents="0"\
+                      -Pjana:debug_plugin_loading="1"\
+                      -Pacts:MaterialMap="calibrations/materials-map.cbor"\
+                      -Pplugins_to_ignore=LUMISPECCAL,LOWQ2,FOFFMTRK,RPOTS,B0TRK,ZDC,B0ECAL,FHCAL,BHCAL,EHCAL,FEMC,BEMC,EEMC,PFRICH,DIRC\
+                      -Ppodio:output_file="rec\${particle}_\${etamax}-\${etamin}_\${energy}GeV.edm4hep.pfrich.root" sim\${particle}_\${etamax}-\${etamin}_\${energy}GeV.edm4hep.pfrich.root\
+                      -PPFRICH:config="\${codeDirectory}/pfrich-reco.json"
+
+echo ------------------------
+echo  clean up
+echo ------------------------ 
+
+export tag=\${particle}_\${energy}GeV_\${etamin}-\${etamax}
+
+mv out.hepmc ../output/hepmc/single\${tag}.hepmc
+mv sim\${particle}_\${etamax}-\${etamin}_\${energy}GeV.edm4hep.pfrich.root ../output/sim/
+mv pfrich-events.root ../output/reco/pfrich\${tag}-events.root
+mv rec\${particle}_\${etamax}-\${etamin}_\${energy}GeV.edm4hep.pfrich.root ../output/reco/
+
+cd ../
+rm -rf \${jobDir}
+
+echo ------------------------
+echo  bye
+echo ------------------------
+
+exit
+EOF

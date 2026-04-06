@@ -1,0 +1,107 @@
+#!/bin/bash
+
+# Update condorLog, exe paths
+# Update nevt, deta and denergy
+
+# $ ./condor.sub
+
+condorLog=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/backgroundStudies/condorLog
+exe=/direct/eic+u/bpage/EPIC/pfRICH/eicrecon21c/eicrecon21c/backgroundStudies/condor/runPfRICHsim.sh
+
+nevt=5000 # Events to process
+
+#for process in Coulomb Ebg Pbg Touschek; do
+for process in DIS100to1000275; do
+
+    if [ $process == Coulomb ]; then
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/coulomb/dataprod_rel_1.0.1_electron_coulomb_10x275_10000Ahr.hepmc3.tree.root
+    fi
+
+    if [ $process == Ebg ]; then
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/ebg/GETaLM1.0.0-1.0_ElectronBeamGas_10GeV_foam_emin10keV_run001.hepmc3.tree.root
+    fi
+
+    if [ $process == Pbg275 ]; then
+	#hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/pbg/pythia8.306-1.0_ProtonBeamGas_100GeV_combined.hepmc3.tree.root
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/pbg/pythia8.306-1.0_ProtonBeamGas_275GeV_combined.hepmc3.tree.root
+    fi
+
+    if [ $process == Touschek ]; then
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/touschek/dataprod_rel_1.0.1_electron_touschek_10x275_10000Ahr.hepmc3.tree.root
+    fi
+
+    if [ $process == DIS275 ]; then
+	#hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x100_q2_0.000000001_1.0_run34.ab.hepmc
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x275_q2_0.000000001_1.0_run34.ab.hepmc
+    fi
+
+    if [ $process == DIS1to10275 ]; then
+	#hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x100_q2_1.0_10.0_run1.ab.hepmc
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x275_q2_1.0_10.0_run1.ab.hepmc
+    fi
+
+    if [ $process == DIS10to100275 ]; then
+	#hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x100_q2_10.0_100.0_run1.ab.hepmc
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x275_q2_10.0_100.0_run1.ab.hepmc
+    fi
+
+    if [ $process == DIS100to1000275 ]; then
+	#hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x100_q2_100.0_1000.0_run1.ab.hepmc
+	hepmc=/gpfs02/eic/bpage/home/EPIC/pfRICH/eicrecon21c/simulationFiles/dis/pythia_ep_noradcor_10x275_q2_100.0_1000.0_run1.ab.hepmc
+    fi
+
+    #for i in {0..19}; do
+    for i in {0..1}; do
+	skip=$(( i * nevt ))
+	job=${process}_${i}
+
+	echo ${job}
+	echo "Arguments: ${process} ${hepmc} ${i} ${nevt} ${skip}"
+
+	cat << EOF >> job_${job}.sub
+Universe = vanilla
+executable = $exe
+arguments  = ${process} ${hepmc} ${i} ${nevt} ${skip}
+output     = ${condorLog}/out/out_$job.txt
+error      = ${condorLog}/err/err_$job.txt
+log        = ${condorLog}/log/log_$job.txt
+queue
+EOF
+
+	# Submit Job
+	condor_submit job_${job}.sub
+	echo "Job Submitted"
+	mv job_${job}.sub ${condorLog}/job/job_${job}.sub
+	echo "Job File Moved"
+
+    done
+done
+ 
+
+#for pid in 11 211 321 2212; do
+##for pid in 11; do 
+#  for energy in $(seq 5 $denergy 7.5); do
+#    #for eta1 in $(seq -2.5 $deta -1.5); do
+#    for eta1 in -2.0 -2.5; do
+#      #eta2=$(awk "BEGIN{print $eta1+$deta}")
+#      eta2=${eta1}
+#      job=${pid}_${energy}GeV_${eta1}_${eta2}
+#
+#      echo "Working on Job ${pid} ${energy} ${eta1} ${eta2}"
+#
+#      cat << EOF >> job_$job.sub
+#Universe = vanilla
+#executable = $exe
+#arguments  = $pid $energy $eta1 $eta2 $nevt
+#output     = $condorLog/out/out_$job.txt
+#error      = $condorLog/err/err_$job.txt
+#log        = $condorLog/log/log_$job.txt
+#queue
+#EOF
+#      condor_submit job_$job.sub
+#      echo "Job Submitted"
+#      mv job_$job.sub $condorLog/job/job_$job.sub
+#      echo "Job Moved"
+#    done
+#  done
+#done
